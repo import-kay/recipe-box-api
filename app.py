@@ -8,6 +8,8 @@ That is the point: you will add both, lesson by lesson, in Units 2 and 3.
 import sqlite3
 
 from flask import Flask, g, jsonify, request
+from werkzeug.security import generate_password_hash
+from werkzeug.security import check_password_hash
 
 DATABASE = "recipes.db"
 
@@ -38,6 +40,72 @@ def recipe_to_dict(row):
         "is_public": bool(row["is_public"]),
     }
 
+@app.route("/register", methods=["POST"])
+def register():
+    data = request.get_json()
+
+    if not data:
+        return jsonify({"error": "Request body must be JSON"}), 400
+
+    username = data.get("username")
+    email = data.get("email")
+    password = data.get("password")
+
+    if not username or not email or not password:
+        return jsonify(
+            {"error": "username, email, and password are required"}
+        ), 400
+
+    password_hash = generate_password_hash(password)
+
+    db = get_db()
+
+    try:
+        db.execute(
+            """
+            INSERT INTO users (username, email, password_hash)
+            VALUES (?, ?, ?)
+            """,
+            (username, email, password_hash),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "username or email already in use"}), 409
+
+    return jsonify({"username": username, "email": email}), 201
+
+@app.route("/login", methods=["POST"])
+def login():
+    data = request.get_json()
+
+    if not data:
+        return jsonify({"error": "Request body must be JSON"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    if not username or not password:
+        return jsonify({"error": "username and password are required"}), 400
+
+    db = get_db()
+    cursor = db.cursor()
+
+    cursor.execute(
+        "SELECT id, username, password_hash FROM users WHERE username = ?",
+        (username,),
+    )
+    row = cursor.fetchone()
+
+    # Unknown user OR bad password → same generic 401
+    if row is None or not check_password_hash(row["password_hash"], password):
+        return jsonify({"error": "Invalid credentials"}), 401
+
+    # Success: return safe identity only
+    user = {
+        "id": row["id"],
+        "username": row["username"],
+    }
+    return jsonify(user), 200
 
 @app.get("/")
 def hello():

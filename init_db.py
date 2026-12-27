@@ -3,6 +3,13 @@
 import sqlite3
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    username TEXT NOT NULL UNIQUE,
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS recipes (
     id INTEGER PRIMARY KEY,
     title TEXT NOT NULL UNIQUE,
@@ -47,3 +54,4 @@ if existing == 0:
 else:
     print(f"recipes.db already has {existing} recipes - nothing to do.")
 connection.close()
+
